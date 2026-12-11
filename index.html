@@ -106,7 +106,7 @@ h1{font:400 clamp(28px,7vw,36px)/1.05 Jua,system-ui,sans-serif;margin:0;letter-s
 .tools button,.more button{min-height:48px;border-radius:14px;border:2px solid var(--line);background:var(--card);font:400 16px Jua,system-ui,sans-serif;padding:4px 6px}
 .tools button:active,.more button:active{transform:translateY(1px)}
 .tools .hint{background:var(--acc);border-color:#d99c1c;color:#3a2614}
-.more{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.more{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
 .toggle[aria-pressed=true]{border-color:#7fb24a!important;background:light-dark(#eaf5d8,#2d3a1d)!important}
 .note{font-size:13px;color:var(--soft);text-align:center;margin-top:14px}
 </style>
@@ -118,6 +118,7 @@ h1{font:400 clamp(28px,7vw,36px)/1.05 Jua,system-ui,sans-serif;margin:0;letter-s
   </div>
   <div class="more">
     <button id="auto" class="toggle" aria-pressed="true">자동 X 켜짐</button>
+    <button id="snd" class="toggle" aria-pressed="true">소리 켜짐</button>
     <button id="new">새 퍼즐</button>
   </div>
   <p class="note">퍼즐은 매번 새로 만들어지고, 답이 딱 하나인 것만 나와요.</p>
@@ -349,12 +350,40 @@ function rate(p){
   if(K===1)return mx<=1?1:mx===2?2:3;
   return mx<=2?1:mx===3&&hard<=4?2:3;
 }
+// ---------- sound (synthesised, no files) ----------
+let soundOn=true,ac=null,master=null;
+function actx(){
+  if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=.6;master.connect(ac.destination)}catch(e){return null}}
+  if(ac.state==='suspended')ac.resume();return ac;
+}
+function tone({f0,f1=f0,dur=.12,type='sine',vol=.5,at=0}){
+  const a=actx();if(!a)return;const t=a.currentTime+at,o=a.createOscillator(),g=a.createGain();
+  o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.005);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.02);
+}
+const SND={
+  x:()=>tone({f0:520,f1:380,dur:.06,type:'triangle',vol:.35}),
+  unx:()=>tone({f0:380,f1:300,dur:.05,type:'triangle',vol:.22}),
+  ham:()=>{tone({f0:1500,f1:2100,dur:.05,vol:.3});tone({f0:1700,f1:2400,dur:.06,vol:.3,at:.07})},
+  unham:()=>tone({f0:700,f1:250,dur:.12,vol:.35}),
+  bad:()=>tone({f0:330,f1:240,dur:.22,type:'sawtooth',vol:.1}),
+  line:()=>[1047,1319,1568].forEach((f,i)=>tone({f0:f,dur:.1,type:'triangle',vol:.22,at:i*.045})),
+  hint:()=>{tone({f0:1568,dur:.25,vol:.18});tone({f0:2093,dur:.3,vol:.12,at:.08})},
+  undo:()=>tone({f0:900,f1:500,dur:.1,type:'triangle',vol:.25}),
+  win:()=>{[[784,0],[988,.1],[1175,.2],[1568,.32],[1319,.46],[1568,.56]].forEach(([f,t])=>tone({f0:f,f1:f*1.02,dur:.13,vol:.25,at:t}));
+           [0,.12,.24].forEach(t=>tone({f0:1800,f1:2500,dur:.05,vol:.15,at:.75+t}))}
+};
+const play=k=>{if(soundOn)try{SND[k]()}catch(e){}};
+function fullUnits(p,st){const{K}=p;return unitsOf(p).filter(u=>u.cells.filter(i=>st[i]===2).length===K).length}
+let lastSt=null;
+
 // ---------- game state ----------
 const KEY='hamster-sb-v1';
 let S=null; // {lv,p,st,hist,time,hints,done,hinted}
 let autoX=true;
 const load=()=>{try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&v.p)return v}catch(e){}return null};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({...S,hist:S.hist.slice(-60),autoX,wantD}))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({...S,hist:S.hist.slice(-60),autoX,wantD,soundOn}))}catch(e){}};
 
 let wantD=2,genTok=0;
 function newGame(lv,d=wantD){
@@ -406,7 +435,8 @@ function render(){
     const lab=`${r+1}행 ${c+1}열 ${v===2?'햄스터':v===1?'X':'빈칸'}`;
     h+=`<button class="${cls}" data-i="${i}" aria-label="${lab}"><span class="tile" style="--c:${COLORS[g]};--t:${t};--b:${bo};--l:${l};--r:${rt};--rad:${rad}"></span>${inner}</button>`;
   }
-  b.innerHTML=h;b.classList.toggle('hl',!!HL);
+  b.innerHTML=h;b.classList.toggle('hl',!!HL);lastSt=S.st.slice();
+  $('snd').setAttribute('aria-pressed',soundOn);$('snd').textContent=soundOn?'소리 켜짐':'소리 꺼짐';
   $('hintN').textContent=S.hints;
   $('auto').setAttribute('aria-pressed',autoX);$('auto').textContent=autoX?'자동 X 켜짐':'자동 X 꺼짐';
   tick(true);
@@ -417,11 +447,19 @@ function push(){S.hist.push(S.st.slice());if(S.hist.length>200)S.hist.shift()}
 const tapState=v=>v===0?1:0;
 const dblState=v=>v===2?0:2;
 let lastTap={i:-1,t:0,before:0};
-function afterChange(){
+function afterChange(quiet){
+  const prev=lastSt||S.st;
   if(HL&&S.hist.length&&HL.target.some(i=>S.st[i]===HL.val))clearHL();
   render();save();
   const{ham,bad}=derived();const{N,K}=S.p;
-  if(!S.done&&ham.length===N*K&&bad.size===0){
+  const win=!S.done&&ham.length===N*K&&bad.size===0;
+  if(!quiet){
+    let toX=0,fromX=0,toH=0,fromH=0;
+    S.st.forEach((v,i)=>{const o=prev[i];if(v===o)return;if(v===1)toX++;if(o===1&&v===0)fromX++;if(v===2)toH++;if(o===2)fromH++});
+    const badUp=bad.size>derivedOf(S.p,prev).bad.size,lineUp=K>1&&fullUnits(S.p,S.st)>fullUnits(S.p,prev); // with 1 per line every hamster fills a line, so only 2-hamster boards chime
+    if(win)play('win');else if(badUp)play('bad');else if(toH&&lineUp)play('line');else if(toH)play('ham');else if(fromH)play('unham');else if(toX)play('x');else if(fromX)play('unx');
+  }
+  if(win){
     S.done=true;save();
     const m=Math.floor(S.time/60),s=S.time%60;
     $('wd').textContent=`${S.p.N}×${S.p.N} ${DIFF[S.p.stars||1]} 퍼즐을 ${m}분 ${s}초 만에 풀었어요`+(S.hints?` (힌트 ${S.hints}번)`:'')+'.';
@@ -461,13 +499,14 @@ $('board').addEventListener('keydown',e=>{
   const nb=document.querySelector(`.cell[data-i="${i}"]`);nb&&nb.focus();
 });
 
-$('undo').onclick=()=>{if(!S.hist.length){$('msg').textContent='더 되돌릴 게 없어요.';return}clearHL();S.st=S.hist.pop();S.done=false;render();save()};
+$('undo').onclick=()=>{if(!S.hist.length){$('msg').textContent='더 되돌릴 게 없어요.';return}clearHL();play('undo');S.st=S.hist.pop();S.done=false;render();save()};
 $('restart').onclick=()=>{clearHL();push();S.st=S.st.map(()=>0);S.hinted=[];S.done=false;$('msg').textContent='판을 비웠어요. 되돌리기로 복구할 수 있어요.';render();save()};
 $('new').onclick=()=>newGame(S.lv);
 $('diff').addEventListener('click',e=>{const b=e.target.closest('button');if(b)newGame(S.lv,+b.dataset.d)});
 $('again').onclick=()=>{$('win').classList.remove('on');newGame(S.lv)};
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)newGame(+b.dataset.lv)});
 $('auto').onclick=()=>{autoX=!autoX;render();save()};
+$('snd').onclick=()=>{soundOn=!soundOn;render();save();play('x')};
 
 function flash(i){const c=document.querySelector(`.cell[data-i="${i}"]`);if(c){c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash')}}
 function mistakes(){const sol=new Set(S.p.sol);const out=[];S.st.forEach((v,i)=>{if(v===2&&!sol.has(i))out.push(i);if(v===1&&sol.has(i))out.push(i)});return out}
@@ -482,6 +521,7 @@ function clearHL(){HL=null;$('apply').hidden=true}
 $('hint').onclick=()=>{
   if(S.done||$('board').classList.contains('busy'))return;
   const m=mistakes();
+  play('hint');
   if(m.length){S.hints++;clearHL();$('msg').textContent='먼저 고칠 칸이 있어요. 깜빡이는 칸을 다시 보세요.';render();save();flash(m[0]);return}
   let d=findDeduction();
   if(!d){const i=S.p.sol.find(i=>S.st[i]!==2);if(i===undefined)return;
@@ -502,7 +542,7 @@ function tick(only){
 setInterval(()=>tick(false),1000);
 
 const saved=load();
-if(saved&&saved.p&&LEVELS[saved.lv]){S={hinted:[],...saved};autoX=saved.autoX!==false;wantD=saved.wantD||saved.d||2;if(!S.p.stars)S.p.stars=rate(S.p);render()}
+if(saved&&saved.p&&LEVELS[saved.lv]){S={hinted:[],...saved};autoX=saved.autoX!==false;soundOn=saved.soundOn!==false;wantD=saved.wantD||saved.d||2;if(!S.p.stars)S.p.stars=rate(S.p);render()}
 else{S={lv:1,p:{N:8,K:1,reg:new Array(64).fill(0),sol:[],stars:2},st:new Array(64).fill(0),hist:[],time:0,hints:0,done:true,hinted:[]};render();newGame(1,1)}
 }
 </script>
