@@ -81,19 +81,21 @@ h1{font:400 clamp(28px,7vw,36px)/1.05 Jua,system-ui,sans-serif;margin:0;letter-s
 .cell.hinted::after{content:"";position:absolute;right:8%;bottom:8%;width:14%;height:14%;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px #fff8}
 @keyframes pop{from{transform:scale(.4)}60%{transform:scale(1.1)}to{transform:scale(1)}}
 @keyframes flash{50%{box-shadow:inset 0 0 0 5px #fff,inset 0 0 0 9px var(--bad)}}
-.msg{min-height:26px;margin:10px 2px 4px;font-size:15px;color:var(--soft);text-align:center}
+.msgrow{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px 2px 4px;flex-wrap:wrap}
+.msg{min-height:26px;margin:0;font-size:15px;color:var(--soft);text-align:center;text-wrap:pretty;flex:1 1 240px}
+#apply{min-height:44px;padding:4px 14px;border-radius:12px;border:2px solid #d99c1c;background:var(--acc);color:#3a2614;font:400 16px Jua,system-ui,sans-serif;flex:none}
+#apply[hidden]{display:none}
+.board.hl .cell:not(.focus):not(.target) .tile{filter:saturate(.3);opacity:.72}
+.cell.target .tile{box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 6px var(--acc)}
 </style>
   <div class="frame"><div class="board" id="board" aria-label="퍼즐 판"></div></div>
-  <p class="msg" id="msg" aria-live="polite">칸을 누르면 X, 한 번 더 누르면 햄스터예요. 끌면 X를 여러 칸에 칠할 수 있어요.</p>
+  <div class="msgrow"><p class="msg" id="msg" aria-live="polite">한 번 누르면 X, 두 번 빠르게 누르면 햄스터예요. 끌면 X를 여러 칸에 칠할 수 있어요.</p><button id="apply" hidden>적용</button></div>
 
 <style>
 .tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:6px}
-.tools button,.mode button,.more button{min-height:48px;border-radius:14px;border:2px solid var(--line);background:var(--card);font:400 16px Jua,system-ui,sans-serif;padding:4px 6px}
+.tools button,.more button{min-height:48px;border-radius:14px;border:2px solid var(--line);background:var(--card);font:400 16px Jua,system-ui,sans-serif;padding:4px 6px}
 .tools button:active,.more button:active{transform:translateY(1px)}
 .tools .hint{background:var(--acc);border-color:#d99c1c;color:#3a2614}
-.mode{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:6px;align-items:center;margin-top:10px}
-.mode span{font-size:14px;color:var(--soft);padding-right:4px}
-.mode button[aria-pressed=true]{background:var(--wood);border-color:var(--wood);color:#fff4df}
 .more{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
 .toggle[aria-pressed=true]{border-color:#7fb24a!important;background:light-dark(#eaf5d8,#2d3a1d)!important}
 .note{font-size:13px;color:var(--soft);text-align:center;margin-top:14px}
@@ -103,11 +105,6 @@ h1{font:400 clamp(28px,7vw,36px)/1.05 Jua,system-ui,sans-serif;margin:0;letter-s
     <button id="hint" class="hint">힌트</button>
     <button id="check">검사</button>
     <button id="restart">처음부터</button>
-  </div>
-  <div class="mode" role="group" aria-label="탭 동작"><span>탭하면</span>
-    <button data-m="cycle" aria-pressed="true">X → 햄스터</button>
-    <button data-m="x" aria-pressed="false">X만</button>
-    <button data-m="ham" aria-pressed="false">햄스터만</button>
   </div>
   <div class="more">
     <button id="auto" class="toggle" aria-pressed="true">자동 X 켜짐</button>
@@ -245,12 +242,13 @@ function generate(N,K){
 // ---------- game state ----------
 const KEY='hamster-sb-v1';
 let S=null; // {lv,p,st,hist,time,hints,done,hinted}
-let mode='cycle',autoX=true;
+let autoX=true;
 const load=()=>{try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&v.p)return v}catch(e){}return null};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({...S,hist:S.hist.slice(-60),mode,autoX}))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({...S,hist:S.hist.slice(-60),autoX}))}catch(e){}};
 
 function newGame(lv){
   const L=LEVELS[lv];const p=generate(L.n,L.k);
+  HL=null;$('apply').hidden=true;
   S={lv,p,st:new Array(L.n*L.n).fill(0),hist:[],time:0,hints:0,done:false,hinted:[]};
   $('msg').textContent='새 퍼즐이에요. 행운을 빌어요!';
   render();save();
@@ -283,24 +281,23 @@ function render(){
     if(v===2)inner='<svg class="hm"><use href="#ham"/></svg>';
     else if(v===1)inner='<svg class="xm"><use href="#x"/></svg>';
     else if(autoX&&auto.has(i))inner='<svg class="xm auto"><use href="#x"/></svg>';
-    const cls='cell'+(bad.has(i)?' bad':'')+(hinted.has(i)&&v===2?' hinted':'');
+    const cls='cell'+(bad.has(i)?' bad':'')+(HL&&HL.focus.has(i)?' focus':'')+(HL&&HL.target.includes(i)?' target':'')+(hinted.has(i)&&v===2?' hinted':'');
     const lab=`${r+1}행 ${c+1}열 ${v===2?'햄스터':v===1?'X':'빈칸'}`;
     h+=`<button class="${cls}" data-i="${i}" aria-label="${lab}"><span class="tile" style="--c:${COLORS[g]};--t:${t};--b:${bo};--l:${l};--r:${rt};--rad:${rad}"></span>${inner}</button>`;
   }
-  b.innerHTML=h;
+  b.innerHTML=h;b.classList.toggle('hl',!!HL);
   $('hintN').textContent=S.hints;
   $('auto').setAttribute('aria-pressed',autoX);$('auto').textContent=autoX?'자동 X 켜짐':'자동 X 꺼짐';
-  document.querySelectorAll('.mode button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.m===mode));
   tick(true);
 }
 
 function push(){S.hist.push(S.st.slice());if(S.hist.length>200)S.hist.shift()}
-function nextState(v){
-  if(mode==='x')return v===1?0:1;
-  if(mode==='ham')return v===2?0:2;
-  return(v+1)%3;
-}
+// single tap: X on/off (a hamster is cleared); double tap: hamster on/off
+const tapState=v=>v===0?1:0;
+const dblState=v=>v===2?0:2;
+let lastTap={i:-1,t:0,before:0};
 function afterChange(){
+  if(HL&&S.hist.length&&HL.target.some(i=>S.st[i]===HL.val))clearHL();
   render();save();
   const{ham,bad}=derived();const{N,K}=S.p;
   if(!S.done&&ham.length===N*K&&bad.size===0){
@@ -316,31 +313,37 @@ let drag=null;
 const cellAt=(x,y)=>{const el=document.elementFromPoint(x,y);const c=el&&el.closest('.cell');return c?+c.dataset.i:-1};
 $('board').addEventListener('pointerdown',e=>{
   const i=cellAt(e.clientX,e.clientY);if(i<0||S.done)return;
-  e.preventDefault();push();
-  const t=nextState(S.st[i]);S.st[i]=t;
-  drag={t,last:i,moved:false};
-  if(t===2)S.hinted=S.hinted.filter(x=>x!==i);
+  e.preventDefault();
+  const now=Date.now();
+  if(lastTap.i===i&&now-lastTap.t<350){
+    // second tap: undo the first tap and toggle hamster instead (first tap's undo point stays)
+    S.st[i]=dblState(lastTap.before);lastTap={i:-1,t:0,before:0};drag=null;
+    if(S.st[i]===2)S.hinted=S.hinted.filter(x=>x!==i);
+    afterChange();return;
+  }
+  push();lastTap={i,t:now,before:S.st[i]};
+  const t=tapState(S.st[i]);S.st[i]=t;
+  drag={t,last:i};
   afterChange();
 });
 $('board').addEventListener('pointermove',e=>{
-  if(!drag||drag.t===2)return;
+  if(!drag)return;
   const i=cellAt(e.clientX,e.clientY);if(i<0||i===drag.last)return;
-  drag.last=i;if(S.st[i]===2||S.st[i]===drag.t)return;
+  drag.last=i;lastTap={i:-1,t:0,before:0};if(S.st[i]===2||S.st[i]===drag.t)return;
   S.st[i]=drag.t;afterChange();
 });
 addEventListener('pointerup',()=>drag=null);addEventListener('pointercancel',()=>drag=null);
 $('board').addEventListener('keydown',e=>{
-  if(e.key!=='Enter'&&e.key!==' ')return;const c=e.target.closest('.cell');if(!c||S.done)return;
-  e.preventDefault();const i=+c.dataset.i;push();S.st[i]=nextState(S.st[i]);afterChange();
+  const k=e.key.toLowerCase();if(k!=='enter'&&k!==' '&&k!=='h')return;const c=e.target.closest('.cell');if(!c||S.done)return;
+  e.preventDefault();const i=+c.dataset.i;push();S.st[i]=k==='h'?dblState(S.st[i]):tapState(S.st[i]);afterChange();
   const nb=document.querySelector(`.cell[data-i="${i}"]`);nb&&nb.focus();
 });
 
-$('undo').onclick=()=>{if(!S.hist.length){$('msg').textContent='더 되돌릴 게 없어요.';return}S.st=S.hist.pop();S.done=false;render();save()};
-$('restart').onclick=()=>{push();S.st=S.st.map(()=>0);S.hinted=[];S.done=false;$('msg').textContent='판을 비웠어요. 되돌리기로 복구할 수 있어요.';render();save()};
+$('undo').onclick=()=>{if(!S.hist.length){$('msg').textContent='더 되돌릴 게 없어요.';return}clearHL();S.st=S.hist.pop();S.done=false;render();save()};
+$('restart').onclick=()=>{clearHL();push();S.st=S.st.map(()=>0);S.hinted=[];S.done=false;$('msg').textContent='판을 비웠어요. 되돌리기로 복구할 수 있어요.';render();save()};
 $('new').onclick=()=>newGame(S.lv);
 $('again').onclick=()=>{$('win').classList.remove('on');newGame(S.lv)};
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)newGame(+b.dataset.lv)});
-document.querySelector('.mode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;render();save()});
 $('auto').onclick=()=>{autoX=!autoX;render();save()};
 
 function flash(i){const c=document.querySelector(`.cell[data-i="${i}"]`);if(c){c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash')}}
@@ -350,18 +353,75 @@ $('check').onclick=()=>{
   if(!m.length){$('msg').textContent='지금까지 놓은 건 전부 맞아요.';return}
   $('msg').textContent=`틀린 칸이 ${m.length}개 있어요. 깜빡이는 칸을 확인해 보세요.`;m.forEach(flash);
 };
+// ---------- logical hints: explain the next deduction instead of placing the answer ----------
+const CNAME=['연두','살구','초록','하늘','노랑','보라','남색','분홍','주황','청록'];
+let HL=null; // {focus:Set, target:[], val}
+function units(){
+  const{N,reg}=S.p,u=[];
+  for(let r=0;r<N;r++)u.push({name:`${r+1}번째 가로줄`,cells:[...Array(N)].map((_,c)=>r*N+c)});
+  for(let c=0;c<N;c++)u.push({name:`${c+1}번째 세로줄`,cells:[...Array(N)].map((_,r)=>r*N+c)});
+  for(let g=0;g<N;g++)u.push({name:`${CNAME[g]} 구역`,cells:reg.map((v,i)=>v===g?i:-1).filter(i=>i>=0)});
+  return u;
+}
+const touch=(N,a,b)=>a!==b&&Math.abs(Math.floor(a/N)-Math.floor(b/N))<=1&&Math.abs(a%N-b%N)<=1;
+function maxFit(N,cand,need){ // can `need` non-touching hamsters fit in cand? (need<=2)
+  if(need<=0)return true;if(cand.length<need)return false;if(need===1)return true;
+  for(let a=0;a<cand.length;a++)for(let b=a+1;b<cand.length;b++)if(!touch(N,cand[a],cand[b]))return true;
+  return false;
+}
+function findDeduction(){
+  const{N,K,reg}=S.p,{auto}=derived(),U=units();
+  const isX=i=>S.st[i]===1||auto.has(i),isH=i=>S.st[i]===2,open=i=>!isX(i)&&!isH(i);
+  const info=U.map(u=>({u,cand:u.cells.filter(open),need:K-u.cells.filter(isH).length}));
+  // 0. auto-X is off: plain neighbour / full-line X
+  if(!autoX){const t=[...auto].filter(i=>S.st[i]===0);
+    if(t.length)return{target:t,val:1,focus:t,text:'햄스터 바로 옆 칸이나 이미 다 찬 줄·구역의 칸에는 햄스터가 올 수 없어요. X로 지워 두세요.'}}
+  // 1. a unit with exactly as many spots as hamsters it still needs
+  for(const{u,cand,need}of info)if(need>0&&cand.length===need&&maxFit(N,cand,need))
+    return{target:cand,val:2,focus:u.cells,text:`${u.name}에 햄스터가 ${need}마리 더 필요한데 남은 칸이 ${need}개뿐이에요. 그 칸에 햄스터를 놓으세요.`};
+  // 2. a cell touching every remaining spot of a unit
+  for(const{u,cand,need}of info){if(need<1||cand.length<1)continue;
+    const t=[];for(let i=0;i<N*N;i++)if(open(i)&&!cand.includes(i)&&cand.every(c=>touch(N,i,c)))t.push(i);
+    if(t.length)return{target:t,val:1,focus:u.cells,text:`${u.name}의 햄스터는 결국 표시한 칸과 닿게 돼요. 어디에 놓든 붙으니까 그 칸은 X예요.`}}
+  // 3. k regions squeezed into k rows/cols (k=1,2), then contradiction, then bigger windows
+  const squeeze=(mx)=>{
+    for(let m=1;m<=mx;m++)for(const axis of['row','col'])for(let a=0;a+m<=N;a++){
+      const inW=i=>{const v=axis==='row'?Math.floor(i/N):i%N;return v>=a&&v<a+m};
+      const regs=[];for(let g=0;g<N;g++){const cells=reg.map((v,i)=>v===g?i:-1).filter(i=>i>=0&&!isX(i));if(cells.length&&cells.every(inW))regs.push(g)}
+      if(regs.length!==m)continue;
+      const t=[];for(let i=0;i<N*N;i++)if(inW(i)&&open(i)&&!regs.includes(reg[i]))t.push(i);
+      if(!t.length)continue;
+      const lines=m===1?`${a+1}번째 ${axis==='row'?'가로줄':'세로줄'}`:`${a+1}~${a+m}번째 ${axis==='row'?'가로줄':'세로줄'}`;
+      const names=regs.map(g=>CNAME[g]).join(', ');
+      return{target:t,val:1,focus:reg.map((v,i)=>regs.includes(v)?i:-1).filter(i=>i>=0),
+        text:`${names} 구역은 ${lines} 안에만 들어 있어요. 그래서 ${lines}의 햄스터 ${m*K}마리는 전부 이 구역 몫이고, 표시한 나머지 칸은 X예요.`};
+    }return null};
+  let r=squeeze(2);if(r)return r;
+  for(let c=0;c<N*N;c++){if(!open(c))continue;
+    const gone=new Set([c]);for(let j=0;j<N*N;j++)if(touch(N,c,j))gone.add(j);
+    for(const{u,cand,need}of info){if(!u.cells.includes(c))continue;if(need-1===0)cand.forEach(j=>gone.add(j))}
+    for(const{u,cand,need}of info){
+      const n2=need-(u.cells.includes(c)?1:0),c2=cand.filter(j=>!gone.has(j));
+      if(n2>0&&!maxFit(N,c2,n2))return{target:[c],val:1,focus:u.cells,
+        text:`표시한 칸에 햄스터를 놓으면 ${u.name}에 남은 햄스터 ${n2}마리 놓을 자리가 없어져요. 그러니 그 칸은 X예요.`};
+    }}
+  r=squeeze(4);if(r)return r;
+  return null;
+}
+function clearHL(){HL=null;$('apply').hidden=true}
 $('hint').onclick=()=>{
   if(S.done)return;
   const m=mistakes();
-  if(m.length){S.hints++;$('msg').textContent='먼저 이 칸이 틀렸어요.';render();save();flash(m[0]);return}
-  const{N}=S.p,missing=S.p.sol.filter(i=>S.st[i]!==2);if(!missing.length)return;
-  // pick the missing hamster in the most-filled line, so the hint feels like a next step
-  const score=i=>{const r=Math.floor(i/N),c=i%N;let s=0;for(let k=0;k<N;k++){if(S.st[r*N+k])s++;if(S.st[k*N+c])s++}return s};
-  missing.sort((a,b)=>score(b)-score(a));const i=missing[0];
-  push();S.st[i]=2;S.hints++;S.hinted.push(i);
-  $('msg').textContent=`${Math.floor(i/N)+1}행 ${i%N+1}열에 햄스터가 있어요.`;
-  afterChange();flash(i);
+  if(m.length){S.hints++;clearHL();$('msg').textContent='먼저 고칠 칸이 있어요. 깜빡이는 칸을 다시 보세요.';render();save();flash(m[0]);return}
+  let d=findDeduction();
+  if(!d){const i=S.p.sol.find(i=>S.st[i]!==2);if(i===undefined)return;
+    d={target:[i],val:2,focus:units()[2*S.p.N+S.p.reg[i]].cells,text:'이 판은 여기서부터 어려워요. 표시한 칸에 햄스터가 있어요.'}}
+  S.hints++;HL={focus:new Set(d.focus),target:d.target,val:d.val};
+  $('msg').textContent=d.text;$('apply').hidden=false;
+  $('apply').textContent=d.val===2?'햄스터 놓기':'X 표시하기';
+  render();save();d.target.forEach(flash);
 };
+$('apply').onclick=()=>{if(!HL)return;push();HL.target.forEach(i=>{S.st[i]=HL.val;if(HL.val===2)S.hinted.push(i)});clearHL();$('msg').textContent='적용했어요.';afterChange()};
 
 // timer
 let lastTick=Date.now();
@@ -372,7 +432,7 @@ function tick(only){
 setInterval(()=>tick(false),1000);
 
 const saved=load();
-if(saved&&saved.p&&LEVELS[saved.lv]){S={hinted:[],...saved};mode=saved.mode||'cycle';autoX=saved.autoX!==false;render()}
+if(saved&&saved.p&&LEVELS[saved.lv]){S={hinted:[],...saved};autoX=saved.autoX!==false;render()}
 else newGame(1);
 }
 </script>
