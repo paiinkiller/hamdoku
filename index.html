@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>햄스터 집 찾기</title>
-<meta name="claude:search" content="색깔 구역으로 나뉜 판에 햄스터를 숨기는 논리 퍼즐 게임입니다. 가로줄, 세로줄, 색깔 구역마다 정해진 수의 햄스터를 놓되 서로 붙지 않게 배치합니다. 스타배틀(Star Battle) 규칙을 따르며, 퍼즐은 매번 새로 만들어지고 답이 하나뿐인지 검사됩니다. 톱밥색 바탕에 알록달록한 타일과 둥근 햄스터 그림을 씁니다.">
+<meta name="claude:search" content="색깔 구역으로 나뉜 판에 햄스터를 숨기는 논리 퍼즐 게임입니다. 가로줄, 세로줄, 색깔 구역마다 정해진 수의 햄스터를 놓되 서로 붙지 않게 배치합니다. 스타배틀(Star Battle) 규칙을 따르며, 퍼즐은 매번 새로 만들어지고 답이 하나뿐인지 검사됩니다. 판 크기와 별 난이도를 고르고, 이유를 설명하는 힌트와 효과음, 개인 최고 기록과 통계가 있습니다. 톱밥색 바탕에 알록달록한 타일과 둥근 햄스터 그림을 씁니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <style>
@@ -106,7 +106,7 @@ h1{font:400 clamp(28px,7vw,36px)/1.05 Jua,system-ui,sans-serif;margin:0;letter-s
 .tools button,.more button{min-height:48px;border-radius:14px;border:2px solid var(--line);background:var(--card);font:400 16px Jua,system-ui,sans-serif;padding:4px 6px}
 .tools button:active,.more button:active{transform:translateY(1px)}
 .tools .hint{background:var(--acc);border-color:#d99c1c;color:#3a2614}
-.more{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.more{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
 .toggle[aria-pressed=true]{border-color:#7fb24a!important;background:light-dark(#eaf5d8,#2d3a1d)!important}
 .note{font-size:13px;color:var(--soft);text-align:center;margin-top:14px}
 </style>
@@ -119,6 +119,7 @@ h1{font:400 clamp(28px,7vw,36px)/1.05 Jua,system-ui,sans-serif;margin:0;letter-s
   <div class="more">
     <button id="auto" class="toggle" aria-pressed="true">자동 X 켜짐</button>
     <button id="snd" class="toggle" aria-pressed="true">소리 켜짐</button>
+    <button id="recBtn">기록 보기</button>
     <button id="new">새 퍼즐</button>
   </div>
   <p class="note">퍼즐은 매번 새로 만들어지고, 답이 딱 하나인 것만 나와요.</p>
@@ -132,9 +133,53 @@ h1{font:400 clamp(28px,7vw,36px)/1.05 Jua,system-ui,sans-serif;margin:0;letter-s
 .card h2{font:400 30px/1.1 Jua,system-ui,sans-serif;margin:6px 0 6px}
 .card p{margin:0 0 16px;color:var(--soft)}
 .card button{width:100%;min-height:50px;border:0;border-radius:14px;background:var(--acc);font:400 18px Jua,system-ui,sans-serif;color:#3a2614}
+.newrec{display:inline-block;background:#e0453a;color:#fff;font:400 18px Jua,system-ui,sans-serif;padding:4px 14px;border-radius:999px;margin:-4px 0 10px;animation:pop .35s ease-out}
+.newrec[hidden]{display:none}
+.card p.best{font-size:14px;margin-top:-6px}
+.rec .card{max-width:460px;text-align:left;max-height:88vh;overflow-y:auto;padding:20px 18px}
+.rec h2{text-align:center}
+.kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 16px}
+.kpi div{background:var(--bg);border-radius:14px;padding:10px 6px;text-align:center;font-size:13px;color:var(--soft)}
+.kpi b{display:block;font:400 24px/1.15 Jua,system-ui,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.rec h3{font:400 18px Jua,system-ui,sans-serif;margin:14px 0 6px}
+.rec table{width:100%;border-collapse:collapse;font-size:14px}
+.rec th,.rec td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rec th:first-child,.rec td:first-child{text-align:left}
+.rec th{font-weight:600;color:var(--soft);font-size:13px}
+.rec td small{display:block;font-size:12px;color:var(--soft)}
+.rec td.none{color:var(--line)}
+.recent li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.recent{list-style:none;margin:0;padding:0}
+.recent span:last-child{color:var(--soft);font-variant-numeric:tabular-nums}
+.empty{color:var(--soft);font-size:14px;margin:6px 0}
+.bk{display:grid;gap:8px}
+.bk textarea{width:100%;min-height:70px;font:13px ui-monospace,monospace;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:8px}
+.bk .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rec .card .sub{background:var(--card);border:2px solid var(--line);color:var(--ink);font-size:16px;min-height:46px}
+.rec .card .danger{background:none;border:0;color:var(--soft);text-decoration:underline;min-height:44px;font:14px system-ui,sans-serif}
+.bkmsg{font-size:14px;color:var(--soft);min-height:20px;margin:0}
 </style>
+<div class="win rec" id="recs" role="dialog" aria-modal="true" aria-labelledby="rt">
+  <div class="card">
+    <h2 id="rt">내 기록</h2>
+    <div class="kpi" id="kpi"></div>
+    <h3>최고 기록</h3>
+    <div id="bestTbl"></div>
+    <h3>최근 기록</h3>
+    <ul class="recent" id="recent"></ul>
+    <h3>백업</h3>
+    <div class="bk">
+      <p class="bkmsg">기록은 이 브라우저에만 저장돼요. 백업 코드를 복사해 두면 다른 기기에 붙여 넣어 옮길 수 있어요.</p>
+      <div class="two"><button class="sub" id="bkCopy">백업 코드 복사</button><button class="sub" id="bkLoad">코드 불러오기</button></div>
+      <textarea id="bkTxt" placeholder="여기에 백업 코드를 붙여 넣으세요" aria-label="백업 코드"></textarea>
+      <p class="bkmsg" id="bkMsg" aria-live="polite"></p>
+      <button class="danger" id="bkReset">기록 모두 지우기</button>
+    </div>
+    <button id="recClose">닫기</button>
+  </div>
+</div>
 <div class="win" id="win" role="dialog" aria-modal="true" aria-labelledby="wt">
-  <div class="card"><svg><use href="#ham"/></svg><h2 id="wt">햄스터를 다 찾았어요!</h2><p id="wd"></p><button id="again">다음 퍼즐</button></div>
+  <div class="card"><svg><use href="#ham"/></svg><h2 id="wt">햄스터를 다 찾았어요!</h2><p id="wd"></p><div class="newrec" id="newrec" hidden></div><p class="best" id="wbest"></p><button id="again">다음 퍼즐</button></div>
 </div>
 
 <script>
@@ -378,6 +423,53 @@ const play=k=>{if(soundOn)try{SND[k]()}catch(e){}};
 function fullUnits(p,st){const{K}=p;return unitsOf(p).filter(u=>u.cells.filter(i=>st[i]===2).length===K).length}
 let lastSt=null;
 
+// ---------- personal records (this browser only) ----------
+const RKEY='hamster-records-v1';
+const fmt=t=>`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;
+const today=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function loadRec(){try{const v=JSON.parse(localStorage.getItem(RKEY)||'null');if(v&&Array.isArray(v.plays))return v}catch(e){}return{v:1,plays:[]}}
+function saveRec(r){try{localStorage.setItem(RKEY,JSON.stringify(r))}catch(e){}}
+// best clear for a size+difficulty: hint-free first, otherwise fastest with hints
+function bestOf(plays,n,d){
+  const ps=plays.filter(p=>p.n===n&&p.d===d);
+  const clean=ps.filter(p=>!p.h).sort((a,b)=>a.t-b.t)[0],any=ps.slice().sort((a,b)=>a.t-b.t)[0];
+  return{clean,any,count:ps.length};
+}
+function streak(plays){
+  const days=new Set(plays.map(p=>p.day));let n=0;const d=new Date();
+  if(!days.has(today(d)))d.setDate(d.getDate()-1);
+  while(days.has(today(d))){n++;d.setDate(d.getDate()-1)}
+  return n;
+}
+function recordWin(){
+  const r=loadRec(),n=S.p.N,d=S.p.stars||1,b=bestOf(r.plays,n,d);
+  const play={n,d,t:S.time,h:S.hints,day:today(),ts:Date.now()};
+  r.plays.push(play);if(r.plays.length>500)r.plays=r.plays.slice(-500);saveRec(r);
+  let tag='',line='';
+  if(!play.h){
+    if(!b.clean){tag='첫 기록!';}
+    else if(play.t<b.clean.t){tag='신기록!';line=`이전 최고보다 ${b.clean.t-play.t}초 빨라요.`}
+    else line=`최고 기록은 ${fmt(b.clean.t)}이에요.`;
+  }else{
+    line=b.clean?`힌트 없이 깬 최고 기록은 ${fmt(b.clean.t)}이에요.`:'힌트 없이 깨면 최고 기록에 올라가요.';
+  }
+  return{tag,line};
+}
+function renderRecs(){
+  const r=loadRec(),P=r.plays;
+  const avg=P.length?Math.round(P.reduce((a,p)=>a+p.t,0)/P.length):0;
+  $('kpi').innerHTML=`<div><b>${P.length}</b>클리어</div><div><b>${streak(P)}일</b>연속 플레이</div><div><b>${P.length?fmt(avg):'-'}</b>평균 시간</div>`;
+  const head=`<tr><th>판</th>${[1,2,3].map(d=>`<th>${'★'.repeat(d)}</th>`).join('')}</tr>`;
+  const rows=LEVELS.map(l=>`<tr><td>${l.n}×${l.n}</td>${[1,2,3].map(d=>{const b=bestOf(P,l.n,d);
+    if(b.clean)return`<td>${fmt(b.clean.t)}<small>${b.count}번 클리어</small></td>`;
+    if(b.any)return`<td>${fmt(b.any.t)}<small>힌트 사용</small></td>`;
+    return'<td class="none">-</td>'}).join('')}</tr>`).join('');
+  $('bestTbl').innerHTML=`<table>${head}${rows}</table>`;
+  const rec=P.slice(-8).reverse();
+  $('recent').innerHTML=rec.length?rec.map(p=>`<li><span>${p.n}×${p.n} ${'★'.repeat(p.d)} · ${fmt(p.t)}${p.h?` · 힌트 ${p.h}`:''}</span><span>${p.day.slice(5).replace('-','/')}</span></li>`).join(''):'<li class="empty">아직 기록이 없어요. 첫 판을 깨 보세요!</li>';
+}
+let resetArm=0;
+
 // ---------- game state ----------
 const KEY='hamster-sb-v1';
 let S=null; // {lv,p,st,hist,time,hints,done,hinted}
@@ -463,6 +555,7 @@ function afterChange(quiet){
     S.done=true;save();
     const m=Math.floor(S.time/60),s=S.time%60;
     $('wd').textContent=`${S.p.N}×${S.p.N} ${DIFF[S.p.stars||1]} 퍼즐을 ${m}분 ${s}초 만에 풀었어요`+(S.hints?` (힌트 ${S.hints}번)`:'')+'.';
+    const rw=recordWin();$('newrec').hidden=!rw.tag;$('newrec').textContent=rw.tag;$('wbest').textContent=rw.line;
     setTimeout(()=>{$('win').classList.add('on');$('again').focus()},350);
   }
 }
@@ -502,6 +595,30 @@ $('board').addEventListener('keydown',e=>{
 $('undo').onclick=()=>{if(!S.hist.length){$('msg').textContent='더 되돌릴 게 없어요.';return}clearHL();play('undo');S.st=S.hist.pop();S.done=false;render();save()};
 $('restart').onclick=()=>{clearHL();push();S.st=S.st.map(()=>0);S.hinted=[];S.done=false;$('msg').textContent='판을 비웠어요. 되돌리기로 복구할 수 있어요.';render();save()};
 $('new').onclick=()=>newGame(S.lv);
+$('recBtn').onclick=()=>{renderRecs();$('bkMsg').textContent='';resetArm=0;$('bkReset').textContent='기록 모두 지우기';$('recs').classList.add('on');$('recClose').focus({preventScroll:true});$('recs').querySelector('.card').scrollTop=0};
+$('recClose').onclick=()=>$('recs').classList.remove('on');
+$('recs').addEventListener('click',e=>{if(e.target.id==='recs')$('recs').classList.remove('on')});
+$('bkCopy').onclick=async()=>{
+  const code='HAM1:'+btoa(unescape(encodeURIComponent(JSON.stringify(loadRec().plays))));
+  $('bkTxt').value=code;
+  try{await navigator.clipboard.writeText(code);$('bkMsg').textContent='복사했어요. 메모장 같은 곳에 붙여 넣어 보관하세요.'}
+  catch(e){$('bkTxt').select();$('bkMsg').textContent='자동 복사가 막혔어요. 아래 칸의 코드를 직접 복사해 주세요.'}
+};
+$('bkLoad').onclick=()=>{
+  try{
+    const raw=$('bkTxt').value.trim();if(!raw.startsWith('HAM1:'))throw 0;
+    const got=JSON.parse(decodeURIComponent(escape(atob(raw.slice(5)))));if(!Array.isArray(got))throw 0;
+    const r=loadRec(),seen=new Set(r.plays.map(p=>p.ts));let add=0;
+    got.forEach(p=>{if(p&&typeof p.t==='number'&&typeof p.n==='number'&&!seen.has(p.ts)){r.plays.push({n:p.n,d:+p.d||1,t:p.t,h:+p.h||0,day:String(p.day||today()).slice(0,10),ts:+p.ts||Date.now()});add++}});
+    r.plays.sort((a,b)=>a.ts-b.ts);if(r.plays.length>500)r.plays=r.plays.slice(-500);saveRec(r);renderRecs();
+    $('bkMsg').textContent=add?`기록 ${add}개를 합쳤어요.`:'새로 더할 기록이 없어요.';
+  }catch(e){$('bkMsg').textContent='백업 코드가 올바르지 않아요. 전체를 빠짐없이 붙여 넣었는지 확인해 주세요.'}
+};
+$('bkReset').onclick=()=>{
+  if(!resetArm){resetArm=1;$('bkReset').textContent='정말 지울까요? 한 번 더 누르면 지워져요';return}
+  saveRec({v:1,plays:[]});resetArm=0;$('bkReset').textContent='기록 모두 지우기';renderRecs();$('bkMsg').textContent='기록을 모두 지웠어요.';
+};
+addEventListener('keydown',e=>{if(e.key==='Escape')$('recs').classList.remove('on')});
 $('diff').addEventListener('click',e=>{const b=e.target.closest('button');if(b)newGame(S.lv,+b.dataset.d)});
 $('again').onclick=()=>{$('win').classList.remove('on');newGame(S.lv)};
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)newGame(+b.dataset.lv)});
