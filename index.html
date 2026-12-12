@@ -81,7 +81,7 @@ h1{font:400 clamp(28px,7vw,36px)/1.05 Jua,system-ui,sans-serif;margin:0;letter-s
   <div class="top">
     <h1>햄스터 집 찾기</h1>
     <button class="fsb" id="fs" aria-pressed="false">전체화면</button>
-    <div class="stat"><span class="stars" id="stars" aria-label="이 판의 난이도"></span><span>시간 <b id="time">0:00</b></span><span>힌트 <b id="hintN">0</b></span></div>
+    <div class="stat"><span class="stars" id="stars" aria-label="이 판의 난이도"></span><span class="tm">시간 <b id="time">0:00</b><i class="pen" id="pen" aria-live="polite"></i></span><span>힌트 <b id="hintN">0</b></span></div>
   </div>
   <div class="tabs" id="tabs" role="group" aria-label="판 크기"></div>
   <div class="diff" id="diff" role="group" aria-label="난이도"></div>
@@ -107,6 +107,12 @@ h1{font:400 clamp(28px,7vw,36px)/1.05 Jua,system-ui,sans-serif;margin:0;letter-s
 .ctop{grid-column:2;grid-row:1;display:grid}.cleft{grid-column:1;grid-row:2;display:grid}.bwrap .board{grid-column:2;grid-row:2}
 .ctop span,.cleft span{display:grid;place-items:center;font:400 12.5px/1 Jua,system-ui,sans-serif;color:#efd9b4;font-variant-numeric:tabular-nums}
 .ctop span{padding-bottom:2px}.cleft span{padding-right:3px}
+/* time penalty pop */
+.tm{position:relative}
+.pen{position:absolute;right:-4px;top:-18px;font:400 15px Jua,system-ui,sans-serif;font-style:normal;color:#5a8f2a;opacity:0;pointer-events:none;white-space:nowrap}
+.pen.big{color:var(--bad);font-size:18px}
+.pen.show{animation:penUp 1.1s ease-out}
+@keyframes penUp{0%{opacity:0;transform:translateY(6px)}15%{opacity:1;transform:translateY(0)}70%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
 @keyframes pop{from{transform:scale(.4)}60%{transform:scale(1.1)}to{transform:scale(1)}}
 @keyframes flash{50%{box-shadow:inset 0 0 0 5px #fff,inset 0 0 0 9px var(--bad)}}
 .msgrow{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px 2px 4px;flex-wrap:wrap}
@@ -665,10 +671,18 @@ $('snd').onclick=()=>{soundOn=!soundOn;render();save();play('x')};
 
 function flash(i){const c=document.querySelector(`.cell[data-i="${i}"]`);if(c){c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash')}}
 function mistakes(){const sol=new Set(S.p.sol);const out=[];S.st.forEach((v,i)=>{if(v===2&&!sol.has(i))out.push(i);if(v===1&&sol.has(i))out.push(i)});return out}
+// checking costs time: +1s when all is right, +10s when something is wrong
+function penalty(sec){
+  S.time+=sec;tick(true);save();
+  const f=$('pen');f.textContent=`+${sec}초`;f.classList.toggle('big',sec>=10);
+  f.classList.remove('show');void f.offsetWidth;f.classList.add('show');
+}
 $('check').onclick=()=>{
+  if(S.done||$('board').classList.contains('busy'))return;
   const m=mistakes();
-  if(!m.length){$('msg').textContent='지금까지 놓은 건 전부 맞아요.';return}
-  $('msg').textContent=`틀린 칸이 ${m.length}개 있어요. 깜빡이는 칸을 확인해 보세요.`;m.forEach(flash);
+  if(!m.length){penalty(1);$('msg').textContent='지금까지 놓은 건 전부 맞아요. (검사 +1초)';return}
+  penalty(10);play('bad');
+  $('msg').textContent=`틀린 칸이 ${m.length}개 있어요. 깜빡이는 칸을 확인해 보세요. (검사 +10초)`;m.forEach(flash);
 };
 // ---------- logical hints: explain the next deduction instead of placing the answer ----------
 let HL=null; // {focus:Set, target:[], val}
