@@ -88,7 +88,7 @@ h1{font:400 clamp(28px,7vw,36px)/1.05 Jua,system-ui,sans-serif;margin:0;letter-s
   <div class="rules" id="rules"></div>
 
 <style>
-.frame{background:var(--wood);padding:8px;border-radius:18px;box-shadow:0 6px 0 light-dark(#4b2e16,#140d07),0 14px 30px rgba(60,30,0,.25)}
+.frame{background:var(--wood);padding:4px 8px 8px 3px;border-radius:18px;box-shadow:0 6px 0 light-dark(#4b2e16,#140d07),0 14px 30px rgba(60,30,0,.25)}
 .board{display:grid;aspect-ratio:1;background:light-dark(#3a2614,#0f0a06);border-radius:10px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 :root[data-theme=dark] .board,.dk .board{filter:brightness(.86) saturate(.92)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .board{filter:brightness(.86) saturate(.92)}}
@@ -102,6 +102,11 @@ h1{font:400 clamp(28px,7vw,36px)/1.05 Jua,system-ui,sans-serif;margin:0;letter-s
 .cell.bad .hm{filter:drop-shadow(0 0 3px var(--bad))}
 .cell.flash .tile{animation:flash .9s ease-in-out 2}
 .cell.hinted::after{content:"";position:absolute;right:8%;bottom:8%;width:14%;height:14%;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px #fff8}
+/* row and column numbers on the wooden frame */
+.bwrap{display:grid;grid-template-columns:17px minmax(0,1fr);grid-template-rows:17px auto}
+.ctop{grid-column:2;grid-row:1;display:grid}.cleft{grid-column:1;grid-row:2;display:grid}.bwrap .board{grid-column:2;grid-row:2}
+.ctop span,.cleft span{display:grid;place-items:center;font:400 12.5px/1 Jua,system-ui,sans-serif;color:#efd9b4;font-variant-numeric:tabular-nums}
+.ctop span{padding-bottom:2px}.cleft span{padding-right:3px}
 @keyframes pop{from{transform:scale(.4)}60%{transform:scale(1.1)}to{transform:scale(1)}}
 @keyframes flash{50%{box-shadow:inset 0 0 0 5px #fff,inset 0 0 0 9px var(--bad)}}
 .msgrow{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px 2px 4px;flex-wrap:wrap}
@@ -111,7 +116,7 @@ h1{font:400 clamp(28px,7vw,36px)/1.05 Jua,system-ui,sans-serif;margin:0;letter-s
 .board.hl .cell:not(.focus):not(.target) .tile{filter:saturate(.3);opacity:.72}
 .cell.target .tile{box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 6px var(--acc)}
 </style>
-  <div class="frame"><div class="board" id="board" aria-label="퍼즐 판"></div></div>
+  <div class="frame"><div class="bwrap"><div class="ctop" id="ctop" aria-hidden="true"></div><div class="cleft" id="cleft" aria-hidden="true"></div><div class="board" id="board" aria-label="퍼즐 판"></div></div></div>
   <div class="msgrow"><p class="msg" id="msg" aria-live="polite">한 번 누르면 X, 두 번 빠르게 누르면 햄스터예요. 끌면 X를 여러 칸에 칠할 수 있어요.</p><button id="apply" hidden>적용</button></div>
 
 <style>
@@ -527,6 +532,9 @@ function render(){
   renderPickers();$('stars').textContent=starTxt(S.p.stars||1);
   $('rules').innerHTML=`<div class="rule"><b>색깔마다</b>햄스터 ${K}마리</div><div class="rule"><b>줄마다</b>가로·세로 ${K}마리</div><div class="rule"><b>붙으면 안 돼요</b>대각선도 포함</div>`;
   const b=$('board');b.style.gridTemplateColumns=`repeat(${N},minmax(0,1fr))`;
+  const nums=[...Array(N)].map((_,i)=>`<span>${i+1}</span>`).join('');
+  $('ctop').style.gridTemplateColumns=`repeat(${N},minmax(0,1fr))`;$('ctop').innerHTML=nums;
+  $('cleft').style.gridTemplateRows=`repeat(${N},minmax(0,1fr))`;$('cleft').innerHTML=nums;
   const{bad,auto}=derived();const hinted=new Set(S.hinted);
   const thick=N>8?'2.5px':'3px',thin='.5px',rad=N>8?'5px':'7px';
   let h='';
