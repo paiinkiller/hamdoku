@@ -211,6 +211,10 @@ button.dx:active .t{transform:scale(.95)}
 .dexd li span:last-child{color:var(--soft)}
 .dexd li.top span:first-child::after{content:' 최고';color:#c4402f;font-size:12px}
 .rec .card .dexd button{min-height:40px;margin-top:10px;font-size:15px;background:var(--card);border:2px solid var(--line);color:var(--ink)}
+.mail{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.mail input{min-height:46px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif;padding:0 12px}
+.mail input:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.rec .card .mail button{width:auto;padding:0 14px}
 .bkmsg{font-size:14px;color:var(--soft);min-height:20px;margin:0}
 </style>
 <div class="tip" id="fsTip" role="status" hidden><b>아이폰은 이렇게 전체화면으로 쓸 수 있어요</b>사파리 아래쪽 공유 버튼 → '홈 화면에 추가'를 누르세요. 홈 화면 아이콘으로 열면 주소창 없이 앱처럼 꽉 찬 화면이 돼요.<button id="fsTipX">알겠어요</button></div>
@@ -234,7 +238,8 @@ button.dx:active .t{transform:scale(.95)}
     <ul class="recent" id="recent"></ul>
     <h3>백업</h3>
     <div class="bk">
-      <p class="bkmsg">기록은 이 브라우저에만 저장돼요. 백업 코드를 복사해 두면 다른 기기에 붙여 넣어 옮길 수 있어요.</p>
+      <p class="bkmsg">기록과 도감은 이 브라우저에만 저장돼요. 메일로 보내거나 코드를 복사해 두면 다른 기기에서 붙여 넣어 옮길 수 있어요.</p>
+      <div class="mail"><input id="bkMail" type="email" inputmode="email" autocomplete="email" placeholder="내 메일 주소" aria-label="백업 받을 메일 주소"><button class="sub" id="bkSend">메일로 보내기</button></div>
       <div class="two"><button class="sub" id="bkCopy">백업 코드 복사</button><button class="sub" id="bkLoad">코드 불러오기</button></div>
       <textarea id="bkTxt" placeholder="여기에 백업 코드를 붙여 넣으세요" aria-label="백업 코드"></textarea>
       <p class="bkmsg" id="bkMsg" aria-live="polite"></p>
@@ -794,18 +799,48 @@ $('dexClose').onclick=()=>$('dex').classList.remove('on');
 $('dex').addEventListener('click',e=>{if(e.target.id==='dex')$('dex').classList.remove('on')});
 addEventListener('keydown',e=>{if(e.key==='Escape')$('dex').classList.remove('on')});
 $('recs').addEventListener('click',e=>{if(e.target.id==='recs')$('recs').classList.remove('on')});
+// backup code: HAM2 = short, URL-safe text so it fits in an email link
+// each clear is "size.stars.seconds.hints.timestamp36.hamster" and clears are joined by "~"
+function encodeBackup(){
+  return 'HAM2:'+loadRec().plays.map(p=>[p.n,p.d,p.t,p.h,(+p.ts).toString(36),HAM.LIST.findIndex(x=>x.id===p.ham)].join('.')).join('~');
+}
+function decodeBackup(raw){
+  raw=raw.replace(/\s+/g,'');
+  if(raw.startsWith('HAM2:')){
+    const body=raw.slice(5);if(!body)return[];
+    return body.split('~').map(t=>{const[n,d,sec,h,ts,hi]=t.split('.');const tsn=parseInt(ts,36);
+      if(!(+n>0)||isNaN(+sec)||isNaN(tsn))throw 0;
+      const p={n:+n,d:+d||1,t:+sec,h:+h||0,day:today(new Date(tsn)),ts:tsn};
+      if(HAM.LIST[+hi])p.ham=HAM.LIST[+hi].id;return p});
+  }
+  if(raw.startsWith('HAM1:')){const g=JSON.parse(decodeURIComponent(escape(atob(raw.slice(5)))));if(!Array.isArray(g))throw 0;return g}
+  throw 0;
+}
 $('bkCopy').onclick=async()=>{
-  const code='HAM1:'+btoa(unescape(encodeURIComponent(JSON.stringify(loadRec().plays))));
-  $('bkTxt').value=code;
+  const code=encodeBackup();$('bkTxt').value=code;
   try{await navigator.clipboard.writeText(code);$('bkMsg').textContent='복사했어요. 메모장 같은 곳에 붙여 넣어 보관하세요.'}
   catch(e){$('bkTxt').select();$('bkMsg').textContent='자동 복사가 막혔어요. 아래 칸의 코드를 직접 복사해 주세요.'}
 };
+try{$('bkMail').value=localStorage.getItem('hamster-mail')||''}catch(e){}
+$('bkSend').onclick=()=>{
+  const to=$('bkMail').value.trim();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)){$('bkMsg').textContent='메일 주소를 확인해 주세요. 예: hamster@example.com';$('bkMail').focus();return}
+  try{localStorage.setItem('hamster-mail',to)}catch(e){}
+  const P=loadRec().plays;if(!P.length){$('bkMsg').textContent='아직 백업할 기록이 없어요. 한 판 깨고 다시 눌러 주세요.';return}
+  const code=encodeBackup();$('bkTxt').value=code;
+  const subject=`햄스터 집 찾기 기록 백업 (${today()})`;
+  const body=`햄스터 집 찾기 기록 백업이에요.\n클리어 ${P.length}판 · 도감 ${dexCount()}/${HAM.LIST.length}마리\n\n[복원하는 방법]\n게임 → 기록 보기 → 백업 칸에 아래 코드를 전부 붙여 넣고 '코드 불러오기'를 누르세요.\n\n${code}\n`;
+  const url=`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  $('bkMsg').textContent=url.length>7500
+    ?'메일 앱을 열었어요. 기록이 많아서 앱에 따라 코드가 잘릴 수 있어요. 받은 메일의 코드가 끝까지 있는지 확인하고, 안 되면 아래 코드를 복사해 두세요.'
+    :'메일 앱을 열었어요. 받는 사람과 코드가 채워져 있으니 보내기만 누르세요. 메일 앱이 안 열리면 아래 코드를 복사해 두세요.';
+  location.href=url;
+};
 $('bkLoad').onclick=()=>{
   try{
-    const raw=$('bkTxt').value.trim();if(!raw.startsWith('HAM1:'))throw 0;
-    const got=JSON.parse(decodeURIComponent(escape(atob(raw.slice(5)))));if(!Array.isArray(got))throw 0;
+    const got=decodeBackup($('bkTxt').value.trim());
     const r=loadRec(),seen=new Set(r.plays.map(p=>p.ts));let add=0;
-    got.forEach(p=>{if(p&&typeof p.t==='number'&&typeof p.n==='number'&&!seen.has(p.ts)){r.plays.push({n:p.n,d:+p.d||1,t:p.t,h:+p.h||0,day:String(p.day||today()).slice(0,10),ts:+p.ts||Date.now(),...(HAM.LIST.some(x=>x.id===p.ham)?{ham:p.ham}:{})});add++}});
+    got.forEach(p=>{if(p&&typeof p.t==='number'&&typeof p.n==='number'&&!seen.has(+p.ts)){r.plays.push({n:p.n,d:+p.d||1,t:p.t,h:+p.h||0,day:String(p.day||today()).slice(0,10),ts:+p.ts||Date.now(),...(HAM.LIST.some(x=>x.id===p.ham)?{ham:p.ham}:{})});seen.add(+p.ts);add++}});
     r.plays.sort((a,b)=>a.ts-b.ts);if(r.plays.length>500)r.plays=r.plays.slice(-500);saveRec(r);renderRecs();dexLabel();
     $('bkMsg').textContent=add?`기록 ${add}개를 합쳤어요.`:'새로 더할 기록이 없어요.';
   }catch(e){$('bkMsg').textContent='백업 코드가 올바르지 않아요. 전체를 빠짐없이 붙여 넣었는지 확인해 주세요.'}
