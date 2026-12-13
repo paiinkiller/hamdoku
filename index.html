@@ -144,7 +144,8 @@ h1{font:400 clamp(28px,7vw,36px)/1.05 Jua,system-ui,sans-serif;margin:0;letter-s
     <button id="auto" class="toggle" aria-pressed="true">자동 X 켜짐</button>
     <button id="snd" class="toggle" aria-pressed="true">소리 켜짐</button>
     <button id="recBtn">기록 보기</button>
-    <button id="new">새 퍼즐</button>
+    <button id="dexBtn">내 도감 <small id="dexN" style="font-size:13px;opacity:.7"></small></button>
+    <button id="new" style="grid-column:1/-1">새 퍼즐</button>
   </div>
   <p class="note">퍼즐은 매번 새로 만들어지고, 답이 딱 하나인 것만 나와요. 햄스터도 판마다 50종 중 한 마리가 나와요.</p>
 </div>
@@ -181,9 +182,48 @@ h1{font:400 clamp(28px,7vw,36px)/1.05 Jua,system-ui,sans-serif;margin:0;letter-s
 .bk .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .rec .card .sub{background:var(--card);border:2px solid var(--line);color:var(--ink);font-size:16px;min-height:46px}
 .rec .card .danger{background:none;border:0;color:var(--soft);text-decoration:underline;min-height:44px;font:14px system-ui,sans-serif}
+.dexsum{text-align:center;margin:2px 0 8px!important;color:var(--soft)!important}
+.dexsum b{font:400 22px Jua,system-ui,sans-serif;color:var(--ink)}
+.bar{height:12px;border-radius:99px;background:var(--line);overflow:hidden;margin-bottom:8px}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:99px}
+.dexrow h3{display:flex;justify-content:space-between;align-items:baseline}
+.dexrow h3 small{font:13px system-ui,sans-serif;color:var(--soft)}
+.dexg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.dx{text-align:center;font-size:12.5px;line-height:1.2;word-break:keep-all;color:var(--soft)}
+.dx .t{aspect-ratio:1;border-radius:10px;background:var(--bg);display:grid;place-items:center;border:2px solid var(--line);position:relative}
+.dx .t svg{width:86%;height:86%}
+.dx.got .t{background:light-dark(#fff1cf,#3a2c20);border-color:#e0b452}
+.dx.got{color:var(--ink)}
+.dx:not(.got) svg{filter:brightness(0);opacity:.13}
+.dx .q{position:absolute;font:400 20px Jua,system-ui,sans-serif;font-style:normal;color:var(--soft)}
+.dx .x{position:absolute;right:3px;top:2px;font-size:11px;font-style:normal;color:var(--soft)}
+.dx span{display:block;margin-top:3px}
+button.dx{background:none;border:0;padding:0;font:12.5px/1.2 system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;cursor:pointer;min-width:0;min-height:0;width:auto;color:var(--ink)}
+button.dx:active .t{transform:scale(.95)}
+.dexd{background:light-dark(#fff1cf,#3a2c20);border:2px solid #e0b452;border-radius:16px;padding:14px;margin:8px 0 6px}
+.dexd[hidden]{display:none}
+.dexd .hd{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:center}
+.dexd .hd svg{width:84px;height:84px}
+.dexd .hd b{font:400 22px/1.15 Jua,system-ui,sans-serif;display:block}
+.dexd .hd small{color:var(--soft);font-size:14px}
+.dexd ul{list-style:none;margin:10px 0 0;padding:0}
+.dexd li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px;font-variant-numeric:tabular-nums}
+.dexd li span:last-child{color:var(--soft)}
+.dexd li.top span:first-child::after{content:' 최고';color:#c4402f;font-size:12px}
+.rec .card .dexd button{min-height:40px;margin-top:10px;font-size:15px;background:var(--card);border:2px solid var(--line);color:var(--ink)}
 .bkmsg{font-size:14px;color:var(--soft);min-height:20px;margin:0}
 </style>
 <div class="tip" id="fsTip" role="status" hidden><b>아이폰은 이렇게 전체화면으로 쓸 수 있어요</b>사파리 아래쪽 공유 버튼 → '홈 화면에 추가'를 누르세요. 홈 화면 아이콘으로 열면 주소창 없이 앱처럼 꽉 찬 화면이 돼요.<button id="fsTipX">알겠어요</button></div>
+<div class="win rec" id="dex" role="dialog" aria-modal="true" aria-labelledby="dt">
+  <div class="card">
+    <h2 id="dt">내 도감</h2>
+    <p class="dexsum" id="dexSum"></p>
+    <div class="bar"><i id="dexBar"></i></div>
+    <div class="dexd" id="dexD" hidden></div>
+    <div id="dexG"></div>
+    <button id="dexClose">닫기</button>
+  </div>
+</div>
 <div class="win rec" id="recs" role="dialog" aria-modal="true" aria-labelledby="rt">
   <div class="card">
     <h2 id="rt">내 기록</h2>
@@ -198,7 +238,7 @@ h1{font:400 clamp(28px,7vw,36px)/1.05 Jua,system-ui,sans-serif;margin:0;letter-s
       <div class="two"><button class="sub" id="bkCopy">백업 코드 복사</button><button class="sub" id="bkLoad">코드 불러오기</button></div>
       <textarea id="bkTxt" placeholder="여기에 백업 코드를 붙여 넣으세요" aria-label="백업 코드"></textarea>
       <p class="bkmsg" id="bkMsg" aria-live="polite"></p>
-      <button class="danger" id="bkReset">기록 모두 지우기</button>
+      <button class="danger" id="bkReset">기록·도감 모두 지우기</button>
     </div>
     <button id="recClose">닫기</button>
   </div>
@@ -634,7 +674,7 @@ function renderPickers(){
 }
 function render(){
   const{N,K,reg}=S.p,L=LEVELS[S.lv];
-  renderPickers();$('stars').textContent=starTxt(S.p.stars||1);
+  renderPickers();$('stars').textContent=starTxt(S.p.stars||1);try{dexLabel()}catch(e){}
   if(!S.ham)S.ham=pickHam('');setHam(S.ham);
   $('rules').innerHTML=`<div class="rule"><b>색깔마다</b>햄스터 ${K}마리</div><div class="rule"><b>줄마다</b>가로·세로 ${K}마리</div><div class="rule"><b>붙으면 안 돼요</b>대각선도 포함</div>`;
   const b=$('board');b.style.gridTemplateColumns=`repeat(${N},minmax(0,1fr))`;
@@ -683,7 +723,7 @@ function afterChange(quiet){
     S.done=true;save();
     const m=Math.floor(S.time/60),s=S.time%60;
     $('wd').textContent=`${S.p.N}×${S.p.N} ${DIFF[S.p.stars||1]} 퍼즐을 ${m}분 ${s}초 만에 풀었어요`+(S.hints?` (힌트 ${S.hints}번)`:'')+'.';
-    const rw=recordWin();$('wham').textContent=`이번 햄스터: ${hamName(S.ham)}`;$('newrec').hidden=!rw.tag;$('newrec').textContent=rw.tag;$('wbest').textContent=rw.line;
+    const firstMeet=!loadRec().plays.some(p=>p.ham===S.ham);const rw=recordWin();$('wham').textContent=(firstMeet?'새 햄스터 발견! ':'이번 햄스터: ')+hamName(S.ham)+(firstMeet?` (도감 ${dexCount()}/${HAM.LIST.length})`:'');dexLabel();$('newrec').hidden=!rw.tag;$('newrec').textContent=rw.tag;$('wbest').textContent=rw.line;
     setTimeout(()=>{$('win').classList.add('on');$('again').focus()},350);
   }
 }
@@ -723,8 +763,36 @@ $('board').addEventListener('keydown',e=>{
 $('undo').onclick=()=>{if(!S.hist.length){$('msg').textContent='더 되돌릴 게 없어요.';return}clearHL();play('undo');S.st=S.hist.pop();S.done=false;render();save()};
 $('restart').onclick=()=>{clearHL();push();S.st=S.st.map(()=>0);S.hinted=[];S.done=false;$('msg').textContent='판을 비웠어요. 되돌리기로 복구할 수 있어요.';render();save()};
 $('new').onclick=()=>newGame(S.lv);
-$('recBtn').onclick=()=>{renderRecs();$('bkMsg').textContent='';resetArm=0;$('bkReset').textContent='기록 모두 지우기';$('recs').classList.add('on');$('recClose').focus({preventScroll:true});$('recs').querySelector('.card').scrollTop=0};
+$('recBtn').onclick=()=>{renderRecs();$('bkMsg').textContent='';resetArm=0;$('bkReset').textContent='기록·도감 모두 지우기';$('recs').classList.add('on');$('recClose').focus({preventScroll:true});$('recs').querySelector('.card').scrollTop=0};
 $('recClose').onclick=()=>$('recs').classList.remove('on');
+// ---------- my collection: hamsters met on cleared puzzles ----------
+function dexCount(){return new Set(loadRec().plays.map(p=>p.ham).filter(Boolean)).size}
+function renderDex(){
+  const P=loadRec().plays,met={};P.forEach(p=>{if(p.ham)met[p.ham]=(met[p.ham]||0)+1});
+  const got=Object.keys(met).length,all=HAM.LIST.length;
+  $('dexSum').innerHTML=`<b>${got} / ${all}</b>마리 만났어요`;
+  $('dexBar').style.width=`${got/all*100}%`;
+  const coats=[...new Set(HAM.LIST.map(h=>h.coat))];
+  $('dexG').innerHTML=coats.map(c=>{const hs=HAM.LIST.filter(h=>h.coat===c),n=hs.filter(h=>met[h.id]).length;
+    return `<div class="dexrow"><h3>${hs[0].name}<small>${n}/${hs.length}</small></h3><div class="dexg">${hs.map(h=>{const m=met[h.id];
+      return `<${m?`button type="button" data-h="${h.id}" aria-label="${h.name} 기록 보기"`:'div'} class="dx${m?' got':''}"><div class="t"><svg viewBox="0 0 100 100" aria-hidden="true">${HAM.draw(h.id)}</svg>${m?(m>1?`<i class="x">×${m}</i>`:''):'<i class="q">?</i>'}</div><span>${m?(h.name.split(' · ')[1]||'기본'):'???'}</span></${m?'button':'div'}>`}).join('')}</div></div>`}).join('');
+}
+// detail of one collected hamster: every clear made with it
+function showHam(id){
+  const ps=loadRec().plays.filter(p=>p.ham===id);if(!ps.length)return;
+  const clean=ps.filter(p=>!p.h),best=(clean.length?clean:ps).slice().sort((a,b)=>a.t-b.t)[0];
+  const first=ps.reduce((a,p)=>p.ts<a.ts?p:a,ps[0]);
+  const rows=ps.slice().sort((a,b)=>b.ts-a.ts).slice(0,20).map(p=>`<li class="${p===best?'top':''}"><span>${p.n}×${p.n} ${'★'.repeat(p.d)} · ${fmt(p.t)}${p.h?` · 힌트 ${p.h}`:''}</span><span>${p.day.slice(5).replace('-','/')}</span></li>`).join('');
+  $('dexD').innerHTML=`<div class="hd"><svg viewBox="0 0 100 100" aria-hidden="true">${HAM.draw(id)}</svg><div><b>${hamName(id)}</b><small>${ps.length}번 함께 깼어요 · 처음 만난 날 ${first.day.slice(5).replace('-','/')}<br>${clean.length?'힌트 없이 최고':'최고'} 기록 ${fmt(best.t)}</small></div></div><ul>${rows}</ul>${ps.length>20?'<p class="empty">최근 20판만 보여요.</p>':''}<button type="button" id="dexBack">닫고 도감 보기</button>`;
+  $('dexD').hidden=false;$('dex').querySelector('.card').scrollTop=0;
+  $('dexBack').onclick=()=>{$('dexD').hidden=true};
+}
+$('dexG').addEventListener('click',e=>{const b=e.target.closest('button.dx');if(b)showHam(b.dataset.h)});
+function dexLabel(){$('dexN').textContent=`${dexCount()}/${HAM.LIST.length}`}
+$('dexBtn').onclick=()=>{renderDex();$('dexD').hidden=true;$('dex').classList.add('on');$('dexClose').focus({preventScroll:true});$('dex').querySelector('.card').scrollTop=0};
+$('dexClose').onclick=()=>$('dex').classList.remove('on');
+$('dex').addEventListener('click',e=>{if(e.target.id==='dex')$('dex').classList.remove('on')});
+addEventListener('keydown',e=>{if(e.key==='Escape')$('dex').classList.remove('on')});
 $('recs').addEventListener('click',e=>{if(e.target.id==='recs')$('recs').classList.remove('on')});
 $('bkCopy').onclick=async()=>{
   const code='HAM1:'+btoa(unescape(encodeURIComponent(JSON.stringify(loadRec().plays))));
@@ -737,14 +805,14 @@ $('bkLoad').onclick=()=>{
     const raw=$('bkTxt').value.trim();if(!raw.startsWith('HAM1:'))throw 0;
     const got=JSON.parse(decodeURIComponent(escape(atob(raw.slice(5)))));if(!Array.isArray(got))throw 0;
     const r=loadRec(),seen=new Set(r.plays.map(p=>p.ts));let add=0;
-    got.forEach(p=>{if(p&&typeof p.t==='number'&&typeof p.n==='number'&&!seen.has(p.ts)){r.plays.push({n:p.n,d:+p.d||1,t:p.t,h:+p.h||0,day:String(p.day||today()).slice(0,10),ts:+p.ts||Date.now()});add++}});
-    r.plays.sort((a,b)=>a.ts-b.ts);if(r.plays.length>500)r.plays=r.plays.slice(-500);saveRec(r);renderRecs();
+    got.forEach(p=>{if(p&&typeof p.t==='number'&&typeof p.n==='number'&&!seen.has(p.ts)){r.plays.push({n:p.n,d:+p.d||1,t:p.t,h:+p.h||0,day:String(p.day||today()).slice(0,10),ts:+p.ts||Date.now(),...(HAM.LIST.some(x=>x.id===p.ham)?{ham:p.ham}:{})});add++}});
+    r.plays.sort((a,b)=>a.ts-b.ts);if(r.plays.length>500)r.plays=r.plays.slice(-500);saveRec(r);renderRecs();dexLabel();
     $('bkMsg').textContent=add?`기록 ${add}개를 합쳤어요.`:'새로 더할 기록이 없어요.';
   }catch(e){$('bkMsg').textContent='백업 코드가 올바르지 않아요. 전체를 빠짐없이 붙여 넣었는지 확인해 주세요.'}
 };
 $('bkReset').onclick=()=>{
   if(!resetArm){resetArm=1;$('bkReset').textContent='정말 지울까요? 한 번 더 누르면 지워져요';return}
-  saveRec({v:1,plays:[]});resetArm=0;$('bkReset').textContent='기록 모두 지우기';renderRecs();$('bkMsg').textContent='기록을 모두 지웠어요.';
+  saveRec({v:1,plays:[]});resetArm=0;$('bkReset').textContent='기록·도감 모두 지우기';renderRecs();dexLabel();$('bkMsg').textContent='기록과 도감을 모두 지웠어요.';
 };
 addEventListener('keydown',e=>{if(e.key==='Escape')$('recs').classList.remove('on')});
 // fullscreen: Fullscreen API where allowed; iPhone Safari has none, so explain home-screen mode instead
