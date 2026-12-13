@@ -115,7 +115,7 @@ h1{font:400 clamp(28px,7vw,36px)/1.05 Jua,system-ui,sans-serif;margin:0;letter-s
 @keyframes penUp{0%{opacity:0;transform:translateY(6px)}15%{opacity:1;transform:translateY(0)}70%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
 @keyframes pop{from{transform:scale(.4)}60%{transform:scale(1.1)}to{transform:scale(1)}}
 @keyframes flash{50%{box-shadow:inset 0 0 0 5px #fff,inset 0 0 0 9px var(--bad)}}
-.msgrow{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px 2px 4px;flex-wrap:wrap}
+.msgrow{display:flex;align-items:center;justify-content:flex-start;gap:10px;margin:10px 2px 4px;flex-wrap:wrap}
 .msg{min-height:26px;margin:0;font-size:15px;color:var(--soft);text-align:center;text-wrap:pretty;flex:1 1 240px}
 #apply{min-height:44px;padding:4px 14px;border-radius:12px;border:2px solid #d99c1c;background:var(--acc);color:#3a2614;font:400 16px Jua,system-ui,sans-serif;flex:none}
 #apply[hidden]{display:none}
@@ -123,7 +123,7 @@ h1{font:400 clamp(28px,7vw,36px)/1.05 Jua,system-ui,sans-serif;margin:0;letter-s
 .cell.target .tile{box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 6px var(--acc)}
 </style>
   <div class="frame"><div class="bwrap"><div class="ctop" id="ctop" aria-hidden="true"></div><div class="cleft" id="cleft" aria-hidden="true"></div><div class="board" id="board" aria-label="퍼즐 판"></div></div></div>
-  <div class="msgrow"><p class="msg" id="msg" aria-live="polite">한 번 누르면 X, 두 번 빠르게 누르면 햄스터예요. 끌면 X를 여러 칸에 칠할 수 있어요.</p><button id="apply" hidden>적용</button></div>
+  <div class="msgrow"><button id="apply" hidden>적용</button><p class="msg" id="msg" aria-live="polite">한 번 누르면 X, 두 번 빠르게 누르면 햄스터예요. 끌면 X를 여러 칸에 칠할 수 있어요.</p></div>
 
 <style>
 .tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:6px}
