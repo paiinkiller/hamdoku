@@ -423,13 +423,13 @@ function deduce(p,st,useAuto,maxLvl=9){
       const inside=[];for(let g=0;g<N;g++)if(regCells[g].length&&regCells[g].every(inW))inside.push(g);
       if(inside.length===m){
         const t=[];for(let i=0;i<N*N;i++)if(inW(i)&&open(i)&&!inside.includes(reg[i]))t.push(i);
-        if(t.length)return{lvl,target:t,val:1,focus:reg.map((v,i)=>inside.includes(v)?i:-1).filter(i=>i>=0),
+        if(t.length)return{lvl,sq:1,target:t,val:1,focus:reg.map((v,i)=>inside.includes(v)?i:-1).filter(i=>i>=0),
           text:`${inside.map(g=>CNAME[g]).join(', ')} 구역은 ${lines} 안에만 들어 있어요. 그래서 ${lines}의 햄스터 ${m*K}마리는 전부 이 구역 몫이고, 표시한 나머지 칸은 X예요.`};
       }
       const touched=[...new Set([...Array(N*N).keys()].filter(i=>inW(i)&&!isX(i)).map(i=>reg[i]))];
       if(touched.length===m){
         const t=[];for(let i=0;i<N*N;i++)if(!inW(i)&&open(i)&&touched.includes(reg[i]))t.push(i);
-        if(t.length)return{lvl,target:t,val:1,focus:[...Array(N*N).keys()].filter(inW),
+        if(t.length)return{lvl,sq:1,target:t,val:1,focus:[...Array(N*N).keys()].filter(inW),
           text:`${lines}의 남은 칸은 ${touched.map(g=>CNAME[g]).join(', ')} 구역에만 있어요. 그래서 이 구역의 햄스터는 전부 ${lines} 안에 들어가고, 줄 밖의 표시한 칸은 X예요.`};
       }
     }return null};
@@ -455,15 +455,28 @@ function deduce(p,st,useAuto,maxLvl=9){
   return null;
 }
 // difficulty: follow the hint engine from an empty board and see which techniques it needs
+// difficulty: replay the hint engine from an empty board and count how often each kind of step is needed
+//  sq = "regions squeezed into lines" (1 line), L2 = 2-line squeeze or one-step trial, L3 = deeper trial
 function rate(p){
-  const{N,K}=p,st=new Array(N*N).fill(0);let mx=1,hard=0;
+  const{N,K}=p,st=new Array(N*N).fill(0);let sq=0,L2=0,L3=0,stuck=0;
   for(let step=0;step<N*N*2;step++){
     if(st.filter(v=>v===2).length===N*K)break;
-    const d=deduce(p,st,true);if(!d){mx=4;break}
-    mx=Math.max(mx,d.lvl);if(d.lvl>=3)hard++;d.target.forEach(i=>st[i]=d.val);
+    const d=deduce(p,st,true);if(!d){stuck=1;break}
+    if(d.lvl>=3)L3++;else if(d.lvl===2)L2++;else if(d.sq)sq++;
+    d.target.forEach(i=>st[i]=d.val);
   }
-  if(K===1)return mx<=1?1:mx===2?2:3;
-  return mx<=2?1:mx===3&&hard<=4?2:3;
+  if(K===1){
+    // 1 per line: easy needs a little thinking (not only "last spot left"), normal a few trials, hard the deep ones
+    const s=sq+3*L2+8*L3+30*stuck;
+    if(L3||stuck||s>=10)return 3;
+    if(s>=4)return 2;
+    return s>=1?1:0; // 0 = trivial, used only if nothing better turns up
+  }
+  // 2 per line: the 2-line squeeze/trial is everyday logic; deep trials are what makes it hard
+  const easyCap=N>=10?32:24;
+  if(stuck||L3>=3)return 3;
+  if(L3>0||L2>easyCap)return 2;
+  return 1;
 }
 // ---------- sound (synthesised, no files) ----------
 let soundOn=true,ac=null,master=null;
@@ -655,11 +668,12 @@ function newGame(lv,d=wantD){
     if(tok!==genTok)return;
     const t1=Date.now();
     while(Date.now()-t1<120){
-      const p=generate(L.n,L.k);if(!p)continue;p.stars=rate(p);
-      if(!best||Math.abs(p.stars-d)<Math.abs(best.stars-d))best=p;
-      if(best.stars===d)break;
+      const p=generate(L.n,L.k);if(!p)continue;const r=rate(p);p.stars=Math.max(1,r);
+      const dist=Math.abs(r-d)+(r===0?.5:0);
+      if(!best||dist<best.dist){best=p;best.dist=dist}
+      if(best.dist===0)break;
     }
-    if(best&&(best.stars===d||Date.now()-t0>6000)){
+    if(best&&(best.dist===0||Date.now()-t0>6000)){delete best.dist;
       HL=null;$('apply').hidden=true;$('board').classList.remove('busy');
       const prevHam=S&&S.ham;
       S={lv,d,p:best,st:new Array(L.n*L.n).fill(0),hist:[],time:0,hints:0,done:false,hinted:[],ham:pickHam(prevHam)};
